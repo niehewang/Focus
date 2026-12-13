@@ -1,0 +1,28 @@
+name: Checks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "2"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python tools/check_release.py --history
+      - run: python -m pip install -r requirements.txt
+      - run: python -m compileall -q focus examples tests tools
+      - run: g++ -std=c++17 -O3 -fopenmp -shared -fPIC focus/score.cpp -o focus/score.so
+      - run: python -m unittest discover -s tests -v
+      - run: python -m examples.demo --save trial.npz
+      - run: python -m focus trial.npz --budgets 8 16 32 64
